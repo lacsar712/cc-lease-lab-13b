@@ -75,6 +75,10 @@ CREATE TABLE IF NOT EXISTS 操作留痕 (
   池键 TEXT NOT NULL DEFAULT '',
   详情 TEXT NOT NULL DEFAULT ''
 );
+-- 同一租约在途/已回收的回收匣条目至多一条：重复扫描的 INSERT OR IGNORE 被此索引挡住，
+-- 天然拒回刷、防双入匣；已作废条目不在索引内，可再次入匣。
+CREATE UNIQUE INDEX IF NOT EXISTS 回收匣_在途唯一
+  ON 回收匣(租约号) WHERE 状态 IN ('待回收','已回收');
 """
 
 
@@ -104,6 +108,7 @@ def 初始化库() -> None:
                 ("心跳宽限分钟", "15"),
                 ("回收策略", "到期进匣待处置"),
                 ("允许超额申领", "0"),
+                ("预留秒数", "300"),
             ]
             for 键, 值 in 规:
                 conn.execute("INSERT INTO 租账规(键,值) VALUES (?,?)", (键, 值))

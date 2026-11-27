@@ -86,9 +86,15 @@ def 激活(租约号: str) -> dict:
         conn.close()
 
 
-def 标记回收(租约号: str) -> dict:
+def 标记回收(租约号: str, conn=None) -> dict:
+    """把租约标记已回收并释占。
+
+    释占必须与状态更新**同一连接/同一事务**完成：否则先写后开新连接释放会自锁。
+    传入 conn 时复用调用方事务（确认回收/扫描共用）。
+    """
     租约号 = 校验.租约号(租约号)
-    conn = 连接()
+    自持 = conn is None
+    conn = conn or 连接()
     try:
         row = conn.execute("SELECT * FROM 租约 WHERE 租约号=?", (租约号,)).fetchone()
         if not row:
@@ -96,44 +102,32 @@ def 标记回收(租约号: str) -> dict:
         if row["状态"] == "已回收":
             return dict(row)
         池键 = row["池键"]
-        conn.execute(
-            "UPDATE 租约 SET 状态='已回收', 更新时=? WHERE 租约号=?",
-            (校验.此刻(), 租约号),
+        此刻 = 校验.此刻()
+        改 = conn.execute(
+            "UPDATE 租约 SET 状态='已回收', 更新时=? WHERE 租约号=? AND 状态<>'已回收'",
+            (此刻, 租约号),
         )
-        资源.释放一格(池键)
-        _留痕(conn, "租约已回收", 租约号, 池键)
-        conn.commit()
-        return 说明.租约一条(租约号)
+        if 改.rowcount:
+            # 内联释占，避免另开连接在持锁时自锁；与状态更新同事务落库。
+            conn.execute(
+                "UPDATE 资源池 SET 已占=MAX(0,已占-1), 更新时=? WHERE 池键=?",
+                (此刻, 池键),
+            )
+            _留痕(conn, "租约已回收", 租约号, 池键)
+        if 自持:
+            conn.commit()
+        return dict(conn.execute("SELECT * FROM 租约 WHERE 租约号=?", (租约号,)).fetchone())
+    except BaseException:
+        if 自持:
+            conn.rollback()
+        raise
     finally:
-        conn.close()
+        if 自持:
+            conn.close()
 
 
 def 扫描逾期() -> list:
-    """将已过宽限的生效租约送入回收匣，返回处理列表。"""
-    规 = 说明.租账规()
-    try:
-        宽限 = int(规.get("心跳宽限分钟", "15"))
-    except ValueError:
-        宽限 = 15
-    conn = 连接()
-    out = []
-    try:
-        rows = conn.execute(
-            "SELECT * FROM 租约 WHERE 状态 IN ('生效中','已续约')"
-        ).fetchall()
-        for row in rows:
-            if not 校验.是否到期(row["到期时刻"], 宽限):
-                continue
-            from app.services import 回收
+    """兼容入口：统一走 回收.扫描并入匣（同事务、拒回刷、含过期预留）。"""
+    from app.services import 回收
 
-            item = 回收.入匣(
-                {
-                    "租约号": row["租约号"],
-                    "原因": "到期未续",
-                }
-            )
-            标记回收(row["租约号"])
-            out.append(item)
-        return out
-    finally:
-        conn.close()
+    return 回收.扫描并入匣()

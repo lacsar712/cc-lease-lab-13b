@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import seed
-from app.services import 会话, 互证, 回收, 台账, 夹具, 租约, 续约, 说明, 资源
+from app.services import 会话, 互证, 回收, 台账, 夹具, 租约, 续约, 说明, 资源, 预留
 
 _STATIC = Path(__file__).resolve().parent / "static"
 端口 = int(os.environ.get("端口", "8600"))
@@ -204,6 +204,10 @@ def create_app() -> FastAPI:
     @app.post("/api/回收/扫描逾期")
     def api_回收扫描():
         return {"处理": 回收.扫描并入匣()}
+
+    @app.get("/api/预留")
+    def api_预留():
+        return 预留.列表()
 
     @app.get("/api/互证")
     def api_互证列表():

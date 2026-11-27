@@ -37,8 +37,10 @@ async function 刷新回收() {
 
 document.getElementById('扫描钮').onclick = async () => {
   const out = await 租约台.postJSON('/api/回收/扫描逾期', {});
+  const 列表 = out.处理 || [];
+  const 预留数 = 列表.filter((x) => x.原因 === '预留过期已入匣').length;
   document.getElementById('扫描结果').textContent =
-    '处理 ' + (out.处理 ? out.处理.length : 0) + ' 条逾期租约';
+    '处理 ' + 列表.length + ' 条（其中预留过期入匣释占 ' + 预留数 + ' 条）';
   await 刷新回收();
 };
 document.getElementById('刷新钮').onclick = () => 刷新回收();

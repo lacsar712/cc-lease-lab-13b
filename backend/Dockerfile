@@ -7,5 +7,6 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 COPY app ./app
 COPY tests ./tests
+COPY pytest.ini ./pytest.ini
 EXPOSE 8600
 CMD ["python", "-m", "app.main"]

@@ -29,12 +29,20 @@ async function 刷新留痕() {
   }
 }
 
+async function 刷新预留() {
+  const p = await 租约台.getJSON('/api/预留');
+  document.getElementById('预留态').textContent =
+    '预留时限 ' + p.预留秒数 + ' 秒；待生效 ' + p.条数 + ' 条，已过期待入匣 ' + p.过期数 + ' 条（互证会将其判为影子差异）。';
+}
+
 document.getElementById('跑互证').onclick = async () => {
   const rep = await 租约台.postJSON('/api/互证/跑', {});
   document.getElementById('互证详情').textContent = JSON.stringify(rep, null, 2);
   await 刷新报告();
   await 刷新留痕();
+  await 刷新预留();
 };
 
 刷新报告();
 刷新留痕();
+刷新预留();

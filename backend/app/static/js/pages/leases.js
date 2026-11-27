@@ -14,6 +14,11 @@ async function 刷新租约() {
   const st = document.getElementById('状态筛').value;
   const url = st ? '/api/租约?状态=' + encodeURIComponent(st) : '/api/租约';
   const rows = await 租约台.getJSON(url);
+  const 预留 = await 租约台.getJSON('/api/预留');
+  const 预留表 = {};
+  for (const p of 预留.明细 || []) 预留表[p.租约号] = p;
+  document.getElementById('预留说明').textContent =
+    '预留时限 ' + 预留.预留秒数 + ' 秒；待生效 ' + 预留.条数 + ' 条，其中已过期待入匣 ' + 预留.过期数 + ' 条。';
   const tb = document.getElementById('租约表');
   tb.innerHTML = '';
   for (const r of rows) {
@@ -21,11 +26,17 @@ async function 刷新租约() {
     const act = r.状态 === '待生效'
       ? '<button class="按钮" data-id="' + 租约台.安全文本(r.租约号) + '">激活</button>'
       : '';
+    let 预留文 = '—';
+    const p = 预留表[r.租约号];
+    if (p) {
+      预留文 = p.已过期 ? '已过期（待入匣）' : ('剩 ' + p.剩余秒数 + ' 秒');
+    }
     tr.innerHTML =
       '<td>' + 租约台.安全文本(r.租约号) + '</td>' +
       '<td>' + 租约台.安全文本(r.租户) + '</td>' +
       '<td>' + 租约台.安全文本(r.池键) + '</td>' +
       '<td>' + 租约台.状态徽章(r.状态) + '</td>' +
+      '<td>' + 租约台.安全文本(预留文) + '</td>' +
       '<td>' + 租约台.安全文本(租约台.格式化时刻(r.到期时刻)) + '</td>' +
       '<td>' + act + '</td>';
     tb.appendChild(tr);

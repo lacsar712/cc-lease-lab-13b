@@ -1,14 +1,26 @@
 async function 刷新池表() {
   const rows = await 租约台.getJSON('/api/资源池');
+  const 预留 = await 租约台.getJSON('/api/预留');
+  const 池预留 = {};
+  for (const p of 预留.明细 || []) {
+    const b = 池预留[p.池键] || (池预留[p.池键] = { 待生效: 0, 过期: 0 });
+    b.待生效 += 1;
+    if (p.已过期) b.过期 += 1;
+  }
   const tb = document.getElementById('池表');
   tb.innerHTML = '';
   for (const r of rows) {
     const ratio = 租约台.占用比(r.已占, r.容量);
+    const b = 池预留[r.池键] || { 待生效: 0, 过期: 0 };
+    const 预留文 = b.待生效
+      ? ('预留 ' + b.待生效 + ' 条' + (b.过期 ? '（过期待入匣 ' + b.过期 + '）' : ''))
+      : '—';
     const tr = document.createElement('tr');
     tr.innerHTML =
       '<td>' + 租约台.安全文本(r.池键) + '</td>' +
       '<td>' + 租约台.安全文本(r.名称) + '</td>' +
       '<td><span>' + 租约台.安全文本(ratio.label) + '</span><div class="进度条"><i style="width:' + ratio.pct + '%"></i></div></td>' +
+      '<td>' + 租约台.安全文本(预留文) + '</td>' +
       '<td>' + (r.启用 ? '启用' : '禁用') + '</td>' +
       '<td class="工具条">' +
       '<button class="按钮" data-act="toggle" data-key="' + 租约台.安全文本(r.池键) + '" data-on="' + (r.启用 ? '0' : '1') + '">' + (r.启用 ? '禁用' : '启用') + '</button>' +
