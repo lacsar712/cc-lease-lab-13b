@@ -1,0 +1,12 @@
+{
+  "label": "lease-13",
+  "port": 8613,
+  "login_url": "http://127.0.0.1:8613/login",
+  "http_status": 200,
+  "checks": [
+    "含登录相关文案",
+    "含密码表单线索"
+  ],
+  "passed": true,
+  "checked_at": "2026-11-27T10:27:01+08:00"
+}
